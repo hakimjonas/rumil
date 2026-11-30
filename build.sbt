@@ -50,7 +50,7 @@ addCommandAlias("check", "scalafixAll --check; scalafmtCheckAll; scalafmtSbtChec
 
 javacOptions ++= Seq("--release", "25")
 
-val saratiVersion = "1.0.0-alpha.6"
+val saratiVersion = "1.0.0-alpha+0-45de06d9+20260901-2202"
 
 val sharedScalacOptions = Seq(
   "-deprecation",
@@ -77,15 +77,15 @@ lazy val core = (project in file("core"))
       "org.scalacheck" %% "scalacheck" % "1.20.0" % Test,
       "org.scalameta" %% "munit" % "1.3.6" % Test,
       "org.typelevel" %% "cats-parse" % "1.1.0" % Test,
-      "dev.zio" %% "zio-parser" % "0.1.11" % Test
+      "dev.zio" %% "zio-parser" % "0.1.13" % Test
     ),
     scalacOptions ++= sharedScalacOptions,
-    Test / testOptions += Tests.Filter { name =>
+    Test / testOptions ++= Seq(Tests.Filter { name =>
       if (sys.env.contains("CI"))
         !name.contains("Benchmark") && !name.contains("Comparison")
       else
         true
-    },
+    }),
     javaOptions ++= Seq("-XX:+UseZGC"),
     Test / fork := true
   )
@@ -108,7 +108,8 @@ lazy val parsers = (project in file("parsers"))
 // Idiomatic Scala interop (case class derivation)
 lazy val interop = (project in file("interop"))
   .settings(
-    Test / scalacOptions += "-Wconf:cat=deprecation:s", // interop tests exercise the deprecated interop API by design
+    // interop tests exercise the deprecated interop API by design
+    Test / scalacOptions ++= Seq("-Wconf:cat=deprecation:s"),
     name := "rumil-interop",
     libraryDependencies ++= Seq(
       "net.ghoula" %% "sarati" % saratiVersion,
@@ -131,7 +132,7 @@ lazy val benchmarks = (project in file("benchmarks"))
     publish / skip := true,
     libraryDependencies ++= Seq(
       "org.typelevel" %% "cats-parse" % "1.1.0",
-      "dev.zio" %% "zio-parser" % "0.1.11",
+      "dev.zio" %% "zio-parser" % "0.1.13",
       "org.scala-lang.modules" %% "scala-parser-combinators" % "2.5.0"
     ),
     scalacOptions ++= Seq(
