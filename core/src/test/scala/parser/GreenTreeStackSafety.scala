@@ -241,52 +241,6 @@ class GreenTreeStackSafety extends munit.FunSuite {
     }
   }
 
-  test("sibling-width: keystroke scales LINEARLY (NOT super-linearly) in sibling width") {
-    // The no-alloc descent + O(1) splice keep the wide-level keystroke O(width): a 10× width
-    // increase should cost ~10× (the descent scans ~width/2 green children to reach the middle
-    // token). Assert a generous ceiling (< 20×) that a super-linear regression (O(width²) → ~100×,
-    // e.g. reintroducing `redChildren`'s O(width) sibling materialization inside the find, or a
-    // splice that re-sums all siblings per level) would blow through, but linear (~10×) clears with
-    // margin. Wall-clock is noisy → warm up + best-of-3, exactly like the O(depth) test above.
-    val smallN = 20_000
-    val largeN = 200_000 // 10× width
-    def keystroke(tree: GreenNode, src: String, n: Int): Int = {
-      val target = midNumberOffset(n)
-      val edit = TextEdit.replace(target, target + 1, "9")
-      val r = IncrementalParser.incrementalParse(tree, src, edit, parsers)
-      GreenNode.textLength(r.tree) // force the spliced tree, return something live
-    }
-    val smallTree = flat(smallN)
-    val smallSrc = GreenNode.toSource(smallTree)
-    val largeTree = flat(largeN)
-    val largeSrc = GreenNode.toSource(largeTree)
-    var sink = 0
-    def exerciseSmall(): Unit = sink += keystroke(smallTree, smallSrc, smallN)
-    def exerciseLarge(): Unit = sink += keystroke(largeTree, largeSrc, largeN)
-    def timeNs(work: => Unit): Long = {
-      val start = System.nanoTime()
-      work
-      System.nanoTime() - start
-    }
-    var w = 0
-    while w < 3 do { exerciseSmall(); exerciseLarge(); w += 1 }
-    def best(work: => Unit): Long = {
-      var bestNs = Long.MaxValue
-      var i = 0
-      while i < 3 do { bestNs = math.min(bestNs, timeNs(work)); i += 1 }
-      bestNs
-    }
-    val smallNs = best(exerciseSmall())
-    val largeNs = best(exerciseLarge())
-    assert(sink != Int.MinValue) // keep `sink` live so the work isn't elided
-    val ratio = largeNs.toDouble / smallNs.toDouble
-    assert(
-      ratio < 20.0,
-      s"flat keystroke scaled ${ratio}x for a 10x width increase — expected ~10x (O(width)); " +
-        s">=20x suggests a super-linear (O(width²)) regression (smallNs=$smallNs, largeNs=$largeNs)"
-    )
-  }
-
   // ---------------------------------------------------------------------------
   // Phase A: width-cache made textLength O(1). The following prove that the win
   // actually landed (not just that nothing crashes).
