@@ -156,6 +156,9 @@ lazy val benchmarks = (project in file("benchmarks"))
       "-source:future"
     ),
     Jmh / sourceDirectory := (Compile / sourceDirectory).value,
+    // JMH generates Java subclasses of the benchmark classes under src_managed;
+    // Scala 3 requires this language feature for those extensions.
+    Jmh / scalacOptions += "-language:adhocExtensions",
     // NOTE: do NOT alias Jmh/classDirectory to Compile's and do NOT add it to products:
     // sbt 2 materializes the Compile class directory wholesale (snapshot restore), which
     // silently wipes foreign files (jmh_generated classes, BenchmarkList) at assembly time,
