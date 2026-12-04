@@ -2,8 +2,6 @@ ThisBuild / scalaVersion := "3.9.0"
 ThisBuild / organization := "net.ghoula"
 ThisBuild / organizationName := "Hakim Jonas Ghoula"
 ThisBuild / versionScheme := Some("early-semver")
-ThisBuild / semanticdbEnabled := true
-ThisBuild / semanticdbVersion := scalafixSemanticdb.revision
 
 ThisBuild / licenses := Seq("LGPL-3.0-or-later" -> uri("https://www.gnu.org/licenses/lgpl-3.0.txt"))
 ThisBuild / homepage := Some(uri("https://github.com/hakimjonas/rumil"))
@@ -46,28 +44,9 @@ ThisBuild / coverageFailOnMinimum := false
 // Command aliases
 addCommandAlias("testAll", "core/Test/testFull; parsers/Test/testFull; interop/Test/testFull")
 addCommandAlias("prepare", ";scalafmtAll;scalafmtSbt;scalafixAll")
-addCommandAlias("check", "scalafixAll --check; scalafmtCheckAll; scalafmtSbtCheck")
-
-javacOptions ++= Seq("--release", "25")
+addCommandAlias("check", "ghoulaCheckVersions; scalafixAll --check; scalafmtCheckAll; scalafmtSbtCheck")
 
 val saratiVersion = "1.0.0-alpha.7"
-
-val sharedScalacOptions = Seq(
-  "-deprecation",
-  "-feature",
-  "-unchecked",
-  "-Werror",
-  "-Yexplicit-nulls",
-  "-language:strictEquality",
-  "-Wsafe-init",
-  "-Wunused:all",
-  "-Wvalue-discard",
-  "-Wconf:id=E198:s",
-  "-explain",
-  "-no-indent",
-  "-new-syntax",
-  "-source:future"
-)
 
 // Core parser combinator library
 lazy val core = (project in file("core"))
@@ -79,7 +58,17 @@ lazy val core = (project in file("core"))
       "org.typelevel" %% "cats-parse" % "1.1.0" % Test,
       "dev.zio" %% "zio-parser" % "0.1.13" % Test
     ),
-    scalacOptions ++= sharedScalacOptions,
+    ghoulaScalacOptionsExtra := Seq(
+      "-unchecked",
+      "-Yexplicit-nulls",
+      "-language:strictEquality",
+      "-Wsafe-init",
+      "-Wvalue-discard",
+      "-Wconf:id=E198:s",
+      "-explain",
+      "-new-syntax",
+      "-source:future"
+    ),
     Test / testOptions ++= Seq(Tests.Filter { name =>
       if (sys.env.contains("CI"))
         !name.contains("Benchmark") && !name.contains("Comparison")
@@ -99,7 +88,17 @@ lazy val parsers = (project in file("parsers"))
       "org.scalacheck" %% "scalacheck" % "1.20.0" % Test,
       "org.scalameta" %% "munit" % "1.3.6" % Test
     ),
-    scalacOptions ++= sharedScalacOptions,
+    ghoulaScalacOptionsExtra := Seq(
+      "-unchecked",
+      "-Yexplicit-nulls",
+      "-language:strictEquality",
+      "-Wsafe-init",
+      "-Wvalue-discard",
+      "-Wconf:id=E198:s",
+      "-explain",
+      "-new-syntax",
+      "-source:future"
+    ),
     javaOptions ++= Seq("-XX:+UseZGC"),
     Test / fork := true
   )
@@ -115,7 +114,17 @@ lazy val interop = (project in file("interop"))
       "net.ghoula" %% "sarati" % saratiVersion,
       "org.scalameta" %% "munit" % "1.3.6" % Test
     ),
-    scalacOptions ++= sharedScalacOptions,
+    ghoulaScalacOptionsExtra := Seq(
+      "-unchecked",
+      "-Yexplicit-nulls",
+      "-language:strictEquality",
+      "-Wsafe-init",
+      "-Wvalue-discard",
+      "-Wconf:id=E198:s",
+      "-explain",
+      "-new-syntax",
+      "-source:future"
+    ),
     javaOptions ++= Seq("-XX:+UseZGC"),
     Test / fork := true
   )
