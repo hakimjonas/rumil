@@ -59,7 +59,6 @@ object ResultMonadLaws extends Properties("Result Monad Laws") {
   // Associativity: m.flatMap(f).flatMap(g) == m.flatMap(x => f(x).flatMap(g))
   property("associativity") = Prop.forAll {
     (m: PResult[String, Int], f: Int => PResult[String, Int], g: Int => PResult[String, Int]) =>
-
       val left = M.flatMap(M.flatMap(m)(f))(g)
       val right = M.flatMap(m)((x: Int) => M.flatMap(f(x))(g))
 
