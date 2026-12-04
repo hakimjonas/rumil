@@ -1,6 +1,5 @@
 package parser
 
-import java.lang.management.ManagementFactory
 import scala.collection.immutable.Vector
 
 import parser.core.*
@@ -31,8 +30,9 @@ class GreenTreeStackSafety extends munit.FunSuite {
   //     keystroke `incrementalParse` / deep `replaceAt`. After Phase A's width-cache made
   //     `GreenNode.textLength` an O(1) field read, `RedTree.redChildren`'s per-child `textLength`
   //     calls are O(1) and these ops collapsed from O(depth²) to O(depth) — so 100k now runs in
-  //     milliseconds (was tens of seconds at 50k in Phase B). The `nodeAt`/`descendants` scaling
-  //     test below proves the quadratic is gone (50k→100k stays ~2×, not ~4×).
+  //     milliseconds (was tens of seconds at 50k in Phase B). The deep-tree tests below assert
+  //     deterministic completion and exact results; performance measurement is left to the JMH
+  //     benchmarks.
   private val pureDepth = 100_000
   private val redDepth = 100_000
   // Flat-tree width ops (`pathToOffset` sibling scan, single-level `replaceAt`) are O(width), so a
@@ -299,55 +299,6 @@ class GreenTreeStackSafety extends munit.FunSuite {
     // O(1) textLength.
     val deep = leftDeep(200_000)
     assertEquals(GreenNode.textLength(deep), 200_000 + (200_000 - 1)) // numbers + operators
-  }
-
-  test("Phase A: scaling — nodeAt/descendants are O(depth), NOT O(depth²)") {
-    // Pre-Phase-A these were O(depth²) (redChildren × O(subtree) textLength down the spine): a
-    // 4× depth increase cost ~16× time. With textLength O(1) they are O(depth): ~4× for 4× depth.
-    // Thread CPU time avoids wall-clock scheduler noise; best-of-5 and a generous (< 8×) ceiling
-    // separate linear (~4×) from quadratic (~16×). Warm up first so the JIT has compiled.
-    // `sink` consumes results so nothing is a discarded non-Unit value (-Werror) and the JIT can't
-    // dead-code-eliminate the work being timed.
-    var sink = 0
-    def exercise(tree: GreenNode): Unit = {
-      sink += RedTree(tree).nodeAt(0).fold(0)(_.length)
-      sink += RedTree(tree).descendants.length
-    }
-    val threadMXBean = ManagementFactory.getThreadMXBean
-    val cpuTimeSupported = threadMXBean.isCurrentThreadCpuTimeSupported
-    def timeNs(work: => Unit): Long = {
-      if cpuTimeSupported then {
-        val start = threadMXBean.getCurrentThreadCpuTime
-        work
-        threadMXBean.getCurrentThreadCpuTime - start
-      } else {
-        val start = System.nanoTime()
-        work
-        System.nanoTime() - start
-      }
-    }
-    val small = leftDeep(25_000)
-    val large = leftDeep(100_000)
-    // Warm-up rounds (JIT).
-    var w = 0
-    while w < 5 do { exercise(small); exercise(large); w += 1 }
-    // Best-of-5 to damp noise.
-    def best(tree: GreenNode): Long = {
-      var bestNs = Long.MaxValue
-      var i = 0
-      while i < 5 do { bestNs = math.min(bestNs, timeNs(exercise(tree))); i += 1 }
-      bestNs
-    }
-    val smallNs = best(small)
-    val largeNs = best(large)
-    assert(sink != Int.MinValue) // keep `sink` live so the work isn't elided
-    val ratio = largeNs.toDouble / smallNs.toDouble
-    assert(
-      ratio < 8.0,
-      s"nodeAt/descendants scaled ${ratio}x for a 4x depth increase — expected ~4x (O(depth)); " +
-        ">=8x suggests either the O(depth²) regression returned or severe noise " +
-        s"(cpuTimeSupported=$cpuTimeSupported, smallNs=$smallNs, largeNs=$largeNs)"
-    )
   }
 
   test("Phase A: textLength value-equivalence with an independent char-sum over a varied corpus") {
