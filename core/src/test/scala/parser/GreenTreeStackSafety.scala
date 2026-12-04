@@ -1,5 +1,6 @@
 package parser
 
+import java.lang.management.ManagementFactory
 import scala.collection.immutable.Vector
 
 import parser.core.*
@@ -302,9 +303,9 @@ class GreenTreeStackSafety extends munit.FunSuite {
 
   test("Phase A: scaling — nodeAt/descendants are O(depth), NOT O(depth²)") {
     // Pre-Phase-A these were O(depth²) (redChildren × O(subtree) textLength down the spine): a
-    // 2× depth increase cost ~4× time. With textLength O(1) they are O(depth): ~2× for 2× depth.
-    // Wall-clock is noisy, so assert a generous ceiling (< 3×) that a quadratic (~4×) would blow
-    // through but a linear (~2×) clears with margin. Warm up first so the JIT has compiled.
+    // 4× depth increase cost ~16× time. With textLength O(1) they are O(depth): ~4× for 4× depth.
+    // Thread CPU time avoids wall-clock scheduler noise; best-of-5 and a generous (< 8×) ceiling
+    // separate linear (~4×) from quadratic (~16×). Warm up first so the JIT has compiled.
     // `sink` consumes results so nothing is a discarded non-Unit value (-Werror) and the JIT can't
     // dead-code-eliminate the work being timed.
     var sink = 0
@@ -312,21 +313,29 @@ class GreenTreeStackSafety extends munit.FunSuite {
       sink += RedTree(tree).nodeAt(0).fold(0)(_.length)
       sink += RedTree(tree).descendants.length
     }
+    val threadMXBean = ManagementFactory.getThreadMXBean
+    val cpuTimeSupported = threadMXBean.isCurrentThreadCpuTimeSupported
     def timeNs(work: => Unit): Long = {
-      val start = System.nanoTime()
-      work
-      System.nanoTime() - start
+      if cpuTimeSupported then {
+        val start = threadMXBean.getCurrentThreadCpuTime
+        work
+        threadMXBean.getCurrentThreadCpuTime - start
+      } else {
+        val start = System.nanoTime()
+        work
+        System.nanoTime() - start
+      }
     }
-    val small = leftDeep(50_000)
+    val small = leftDeep(25_000)
     val large = leftDeep(100_000)
     // Warm-up rounds (JIT).
     var w = 0
-    while w < 3 do { exercise(small); exercise(large); w += 1 }
-    // Best-of-3 to damp scheduler noise.
+    while w < 5 do { exercise(small); exercise(large); w += 1 }
+    // Best-of-5 to damp noise.
     def best(tree: GreenNode): Long = {
       var bestNs = Long.MaxValue
       var i = 0
-      while i < 3 do { bestNs = math.min(bestNs, timeNs(exercise(tree))); i += 1 }
+      while i < 5 do { bestNs = math.min(bestNs, timeNs(exercise(tree))); i += 1 }
       bestNs
     }
     val smallNs = best(small)
@@ -334,9 +343,10 @@ class GreenTreeStackSafety extends munit.FunSuite {
     assert(sink != Int.MinValue) // keep `sink` live so the work isn't elided
     val ratio = largeNs.toDouble / smallNs.toDouble
     assert(
-      ratio < 3.0,
-      s"nodeAt/descendants scaled ${ratio}x for a 2x depth increase — expected ~2x (O(depth)); " +
-        s">=3x suggests the O(depth²) regression returned (smallNs=$smallNs, largeNs=$largeNs)"
+      ratio < 8.0,
+      s"nodeAt/descendants scaled ${ratio}x for a 4x depth increase — expected ~4x (O(depth)); " +
+        ">=8x suggests either the O(depth²) regression returned or severe noise " +
+        s"(cpuTimeSupported=$cpuTimeSupported, smallNs=$smallNs, largeNs=$largeNs)"
     )
   }
 
