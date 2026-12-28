@@ -2,8 +2,9 @@
 
 > **Archived.** Development moved to
 > [`ardaproject/arda-scala`](https://github.com/ardaproject/arda-scala).
-> Published artifacts are now `"org.ardaproject" %% "<module>" % "1.1.0-alpha.2"`
-> for rumil-core, rumil-parsers, rumil-interop; the old `net.ghoula` releases remain on Maven Central as historical versions.
+> Published artifacts are now under `org.ardaproject` at version `1.1.0-alpha.2`
+> (`rumil-core_3`, `rumil-parsers_3`, `rumil-interop_3`); the old `net.ghoula` releases
+> remain on Maven Central as historical versions.
 
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPLv3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
 
