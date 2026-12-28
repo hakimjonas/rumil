@@ -1,5 +1,10 @@
 # Rumil
 
+> **Archived.** Development moved to
+> [`ardaproject/arda-scala`](https://github.com/ardaproject/arda-scala).
+> Published artifacts are now `"org.ardaproject" %% "<module>" % "1.1.0-alpha.2"`
+> for rumil-core, rumil-parsers, rumil-interop; the old `net.ghoula` releases remain on Maven Central as historical versions.
+
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPLv3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
 
 A parser combinator library for Scala 3 with lossless syntax trees, error recovery, and left-recursion support.
